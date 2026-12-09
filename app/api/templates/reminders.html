@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autocuidado e lembretes | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    {% include "_topbar.html" %}
+
+    <main class="container">
+        <header class="hero">
+            <p class="eyebrow">AUTOCUIDADO</p>
+            <h1>Lembretes gentis</h1>
+            <p>Ajusta intervalos, pausa o que não precisares hoje ou adiciona novos cuidados (como medicação).</p>
+        </header>
+
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="section">
+            <div class="section-heading">
+                <h2>Os teus lembretes</h2>
+            </div>
+
+            {% if reminder_items %}
+                <div class="task-list">
+                    {% for item in reminder_items %}
+                        <article class="task-card {% if not item.reminder.active %}completed-task{% endif %}">
+                            <div class="task-content">
+                                <h3>{{ item.reminder.title }}</h3>
+                                {% if detail_mode == 'full' and item.reminder.gentle_message %}
+                                    <p>{{ item.reminder.gentle_message }}</p>
+                                {% endif %}
+                                <div class="task-meta">
+                                    <span>A cada {{ item.reminder.interval_minutes }} min</span>
+                                    <span>{{ item.status_label }}</span>
+                                </div>
+
+                                <div class="action-row">
+                                    {% if item.reminder.active %}
+                                        <form method="post" action="{{ url_for('complete_reminder', reminder_id=item.reminder.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <input type="hidden" name="next" value="{{ url_for('reminders_page') }}">
+                                            <button type="submit" class="complete-button">Já fiz agora</button>
+                                        </form>
+                                    {% endif %}
+
+                                    <form method="post" action="{{ url_for('toggle_reminder', reminder_id=item.reminder.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <button type="submit" class="secondary-button">
+                                            {% if item.reminder.active %}Pausar{% else %}Retomar{% endif %}
+                                        </button>
+                                    </form>
+                                </div>
+
+                                <details class="inline-details">
+                                    <summary>Editar intervalo ou texto</summary>
+                                    <form method="post" action="{{ url_for('update_reminder', reminder_id=item.reminder.id) }}" class="task-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <label for="title_{{ item.reminder.id }}">Título</label>
+                                        <input id="title_{{ item.reminder.id }}" name="title" type="text" maxlength="120" value="{{ item.reminder.title }}" required>
+
+                                        <label for="interval_{{ item.reminder.id }}">Intervalo (minutos)</label>
+                                        <input id="interval_{{ item.reminder.id }}" name="interval_minutes" type="number" min="15" max="1440" value="{{ item.reminder.interval_minutes }}" required>
+
+                                        <label for="msg_{{ item.reminder.id }}">Mensagem gentil</label>
+                                        <input id="msg_{{ item.reminder.id }}" name="gentle_message" type="text" maxlength="255" value="{{ item.reminder.gentle_message }}">
+
+                                        <div class="action-row">
+                                            <button type="submit" class="complete-button">Guardar alterações</button>
+                                        </div>
+                                    </form>
+                                    <form method="post" action="{{ url_for('delete_reminder', reminder_id=item.reminder.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <button type="submit" class="secondary-button">Remover lembrete</button>
+                                    </form>
+                                </details>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h3>Ainda não tens recordatórios ativos.</h3>
+                    <p>Cria abaixo um lembrete simples (por exemplo: beber água, comer ou tomar medicação).</p>
+                </div>
+            {% endif %}
+        </section>
+
+        <section class="section">
+            <div class="section-heading">
+                <h2>Adicionar novo lembrete</h2>
+            </div>
+
+            <form method="post" action="{{ url_for('create_reminder') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="new_title">O que queres lembrar? *</label>
+                <input id="new_title" name="title" type="text" maxlength="120" required placeholder="Ex.: Tomar medicação ou beber água">
+
+                <label for="new_interval">Intervalo em minutos (ex.: 120 = 2 horas)</label>
+                <input id="new_interval" name="interval_minutes" type="number" min="15" max="1440" value="120" required>
+
+                <label for="new_message">Mensagem gentil (opcional)</label>
+                <input id="new_message" name="gentle_message" type="text" maxlength="255" placeholder="Ex.: Sem pressa — só um pequeno cuidado contigo.">
+
+                <button type="submit" class="complete-button">Adicionar lembrete</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

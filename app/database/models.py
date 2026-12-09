@@ -1,4 +1,3 @@
-
 """
 Modelos da base de dados do PetPals.
 """
@@ -11,13 +10,12 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
-    JSON,
     String,
-    Text,
 )
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.crypto import EncryptedString, EncryptedStringList
 from app.database.database import Base
 
 
@@ -43,6 +41,11 @@ class TaskStatus(str, Enum):
     DONE = "done"
 
 
+class DetailMode(str, Enum):
+    CALM = "calm"
+    FULL = "full"
+
+
 # ==========================================================
 # SYSTEM INFO
 # ==========================================================
@@ -56,6 +59,36 @@ class SystemInfo(Base):
 
 
 # ==========================================================
+# USER
+# ==========================================================
+
+class User(Base):
+    """Conta privada do utilizador com preferências de apresentação."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    detail_mode: Mapped[str] = mapped_column(
+        String(20),
+        default=DetailMode.FULL.value,
+        nullable=False,
+    )
+    reminders_configured: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now,
+        nullable=False,
+    )
+
+
+# ==========================================================
 # PROJECT
 # ==========================================================
 
@@ -63,12 +96,17 @@ class Project(Base):
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[str] = mapped_column(Text, default="")
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    description: Mapped[str] = mapped_column(EncryptedString, default="", nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=datetime.utcnow,
+        default=datetime.now,
     )
 
     tasks = relationship(
@@ -86,8 +124,13 @@ class Task(Base):
     __tablename__ = "tasks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
-    description: Mapped[str] = mapped_column(String(1000), default="")
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    description: Mapped[str] = mapped_column(EncryptedString, default="", nullable=False)
 
     priority: Mapped[Priority] = mapped_column(
         SqlEnum(Priority),
@@ -108,7 +151,7 @@ class Task(Base):
     )
 
     steps: Mapped[list[str]] = mapped_column(
-        JSON,
+        EncryptedStringList,
         default=list,
         nullable=False,
     )
@@ -121,7 +164,7 @@ class Task(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=datetime.utcnow,
+        default=datetime.now,
     )
 
     completed_at: Mapped[datetime | None] = mapped_column(
@@ -137,4 +180,68 @@ class Task(Base):
     project = relationship(
         "Project",
         back_populates="tasks",
+    )
+
+
+# ==========================================================
+# CHECK-IN DIÁRIO
+# ==========================================================
+
+class CheckIn(Base):
+    """Registo de energia, humor e foco do utilizador."""
+
+    __tablename__ = "check_ins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    energy: Mapped[int] = mapped_column(Integer, nullable=False)
+    mood: Mapped[int] = mapped_column(Integer, nullable=False)
+    focus: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now,
+        nullable=False,
+    )
+
+
+# ==========================================================
+# RECORDATÓRIOS DE AUTOCUIDADO
+# ==========================================================
+
+class CareReminder(Base):
+    """Recordatório gentil de autocuidado (água, comida, pausas, etc.)."""
+
+    __tablename__ = "care_reminders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    gentle_message: Mapped[str] = mapped_column(
+        EncryptedString,
+        default="",
+        nullable=False,
+    )
+    interval_minutes: Mapped[int] = mapped_column(Integer, default=120, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_completed_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now,
+        nullable=False,
+    )
+    snoozed_until: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now,
+        nullable=False,
     )

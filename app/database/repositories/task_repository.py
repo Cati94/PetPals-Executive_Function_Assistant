@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from sqlalchemy import select
@@ -15,11 +14,12 @@ from app.database.session import get_session
 
 
 class TaskRepository:
-    """Operações sobre a tabela Task."""
+    """Operações sobre a tabela Task, isoladas por utilizador."""
 
     def create(
         self,
         title: str,
+        user_id: int,
         description: str = "",
         priority: Priority = Priority.MEDIUM,
         energy_level: EnergyLevel = EnergyLevel.MEDIUM,
@@ -29,42 +29,59 @@ class TaskRepository:
     ) -> Task:
         """Cria e guarda uma nova tarefa."""
         task = Task(
+            user_id=user_id,
             title=title,
             description=description,
             priority=priority,
             energy_level=energy_level,
             estimated_minutes=estimated_minutes,
             context=context,
-            project=project,
+            project_id=project.id if project is not None else None,
         )
 
         with get_session() as session:
             session.add(task)
             session.commit()
-            session.refresh(task)
-            return task
+            return self._get_with_project(session, task.id, user_id=user_id)
 
-    def get_by_id(self, task_id: int) -> Task | None:
-        """Obtém uma tarefa pelo ID."""
+    @staticmethod
+    def _get_with_project(
+        session,
+        task_id: int,
+        user_id: int | None = None,
+    ) -> Task | None:
+        """Obtém uma tarefa com o projeto já carregado para uso fora da sessão."""
+        stmt = (
+            select(Task)
+            .options(joinedload(Task.project))
+            .where(Task.id == task_id)
+        )
+        if user_id is not None:
+            stmt = stmt.where(Task.user_id == user_id)
+        return session.scalar(stmt)
+
+    def get_by_id(
+        self,
+        task_id: int,
+        user_id: int | None = None,
+    ) -> Task | None:
+        """Obtém uma tarefa pelo ID (e opcionalmente pelo dono)."""
         with get_session() as session:
-            stmt = (
-                select(Task)
-                .options(joinedload(Task.project))
-                .where(Task.id == task_id)
-            )
-            return session.scalar(stmt)
+            return self._get_with_project(session, task_id, user_id=user_id)
 
-    def list_all(self) -> list[Task]:
-        """Lista todas as tarefas."""
+    def list_all(self, user_id: int | None = None) -> list[Task]:
+        """Lista todas as tarefas (filtradas pelo utilizador quando indicado)."""
         with get_session() as session:
             stmt = (
                 select(Task)
                 .options(joinedload(Task.project))
                 .order_by(Task.created_at)
             )
+            if user_id is not None:
+                stmt = stmt.where(Task.user_id == user_id)
             return list(session.scalars(stmt).unique().all())
 
-    def get_pending_tasks(self) -> list[Task]:
+    def get_pending_tasks(self, user_id: int | None = None) -> list[Task]:
         """Devolve tarefas pendentes ou em curso."""
         with get_session() as session:
             stmt = (
@@ -77,17 +94,18 @@ class TaskRepository:
                 )
                 .order_by(Task.priority, Task.created_at)
             )
+            if user_id is not None:
+                stmt = stmt.where(Task.user_id == user_id)
             return list(session.scalars(stmt).unique().all())
 
-    def complete(self, task_id: int) -> Task | None:
+    def complete(
+        self,
+        task_id: int,
+        user_id: int | None = None,
+    ) -> Task | None:
         """Marca uma tarefa como concluída."""
         with get_session() as session:
-            stmt = (
-                select(Task)
-                .options(joinedload(Task.project))
-                .where(Task.id == task_id)
-            )
-            task = session.scalar(stmt)
+            task = self._get_with_project(session, task_id, user_id=user_id)
 
             if task is None:
                 return None
@@ -99,10 +117,14 @@ class TaskRepository:
             session.refresh(task)
             return task
 
-    def delete(self, task_id: int) -> bool:
+    def delete(
+        self,
+        task_id: int,
+        user_id: int | None = None,
+    ) -> bool:
         """Remove uma tarefa pelo ID."""
         with get_session() as session:
-            task = session.get(Task, task_id)
+            task = self._get_with_project(session, task_id, user_id=user_id)
 
             if task is None:
                 return False
@@ -115,16 +137,21 @@ class TaskRepository:
         self,
         task_id: int,
         steps: list[str],
+        reset_progress: bool = True,
+        user_id: int | None = None,
     ) -> Task | None:
-        """Guarda os passos e reinicia o progresso."""
+        """Guarda os passos e reinicia ou ajusta o progresso de forma segura."""
         with get_session() as session:
-            task = session.get(Task, task_id)
+            task = self._get_with_project(session, task_id, user_id=user_id)
 
             if task is None:
                 return None
 
             task.steps = steps
-            task.current_step = 0
+            if reset_progress or not steps:
+                task.current_step = 0
+            else:
+                task.current_step = min(task.current_step, len(steps) - 1)
 
             if steps and task.status == TaskStatus.TODO:
                 task.status = TaskStatus.IN_PROGRESS
@@ -133,10 +160,14 @@ class TaskRepository:
             session.refresh(task)
             return task
 
-    def advance_step(self, task_id: int) -> Task | None:
+    def advance_step(
+        self,
+        task_id: int,
+        user_id: int | None = None,
+    ) -> Task | None:
         """Avança um passo ou conclui a tarefa no último passo."""
         with get_session() as session:
-            task = session.get(Task, task_id)
+            task = self._get_with_project(session, task_id, user_id=user_id)
 
             if task is None or task.status == TaskStatus.DONE:
                 return None

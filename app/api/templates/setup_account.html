@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Criar conta privada | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    <div class="theme-bar" aria-label="Preferências de aparência">
+        <label class="theme-label" for="theme-select">Aparência</label>
+        <select id="theme-select" class="theme-select">
+            <option value="auto">Automático</option>
+            <option value="light">Modo claro</option>
+            <option value="dark">Modo escuro</option>
+        </select>
+    </div>
+
+    <main class="container auth-container">
+        <header class="hero">
+            <p class="eyebrow">CONFIGURAÇÃO INICIAL</p>
+            <h1>Cria a tua conta privada</h1>
+            <p>
+                Esta conta protege os teus dados entre PC e telemóvel.
+                Depois desta etapa, o registo público fica bloqueado.
+            </p>
+        </header>
+
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="section">
+            <form method="post" action="{{ url_for('setup_account') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <label for="username">Nome de utilizador *</label>
+                <input id="username" name="username" type="text" maxlength="80"
+                       value="{{ username or '' }}" required autofocus autocomplete="username">
+
+                <label for="password">Palavra-passe (mín. 8 caracteres) *</label>
+                <input id="password" name="password" type="password" minlength="8"
+                       required autocomplete="new-password">
+
+                <label for="confirm_password">Confirmar palavra-passe *</label>
+                <input id="confirm_password" name="confirm_password" type="password" minlength="8"
+                       required autocomplete="new-password">
+
+                <label for="detail_mode">Como preferes ver a página inicial?</label>
+                <select id="detail_mode" name="detail_mode">
+                    <option value="full" selected>Completo (motivo da escolha, projetos e resumo)</option>
+                    <option value="calm">Calmo / Mínimo (só o essencial e o passo atual)</option>
+                </select>
+
+                <button type="submit" class="complete-button">Criar conta e continuar</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

@@ -9,83 +9,153 @@
     <meta name="theme-color" content="#7775b8">
 </head>
 <body>
-    <div class="theme-bar" aria-label="Preferências de aparência">
-        <label class="theme-label" for="theme-select">Aparência</label>
-        <select id="theme-select" class="theme-select">
-            <option value="auto">Automático</option>
-            <option value="light">Modo claro</option>
-            <option value="dark">Modo escuro</option>
-        </select>
-    </div>
+    {% include "_topbar.html" %}
 
     <main class="container">
+        {% if due_reminder %}
+            <aside class="care-banner" aria-label="Lembrete gentil de autocuidado">
+                <div class="care-banner-text">
+                    <p class="eyebrow">CUIDADO CONTIGO</p>
+                    <strong>{{ due_reminder.title }}</strong>
+                    {% if due_reminder.gentle_message and detail_mode == 'full' %}
+                        <p>{{ due_reminder.gentle_message }}</p>
+                    {% endif %}
+                </div>
+                <div class="action-row">
+                    <form method="post" action="{{ url_for('complete_reminder', reminder_id=due_reminder.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                        <button type="submit" class="complete-button">Já fiz</button>
+                    </form>
+                    <form method="post" action="{{ url_for('snooze_reminder', reminder_id=due_reminder.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+                        <button type="submit" class="secondary-button">Lembrar daqui a 20 min</button>
+                    </form>
+                </div>
+            </aside>
+        {% endif %}
+
         <header class="hero">
             <p class="eyebrow">O TEU ASSISTENTE PESSOAL</p>
-            <h1>Olá! Bem-vinda ao PetPals.</h1>
+            <h1>Olá{% if current_user %}, {{ current_user.username }}{% endif %}.</h1>
             <p>Um passo de cada vez. Vamos encontrar o que faz sentido para ti hoje.</p>
         </header>
 
-        <section class="stats">
-            <article class="stat-card">
-                <span>Tarefas por concluir</span>
-                <strong>{{ tasks|length }}</strong>
-            </article>
-            <article class="stat-card">
-                <span>Tarefas concluídas</span>
-                <strong>{{ completed_count }}</strong>
-            </article>
-            <article class="stat-card">
-                <span>Projetos ativos</span>
-                <strong>{{ projects|length }}</strong>
-            </article>
-        </section>
+        {% if detail_mode == 'full' %}
+            <section class="stats">
+                <article class="stat-card">
+                    <span>Tarefas por concluir</span>
+                    <strong>{{ tasks|length }}</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Tarefas concluídas</span>
+                    <strong>{{ completed_count }}</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Projetos ativos</span>
+                    <strong>{{ projects|length }}</strong>
+                </article>
+            </section>
+        {% endif %}
 
         <section class="section">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">CHECK-IN DIÁRIO</p>
-                    <h2>Como estás neste momento?</h2>
-                    <p>Não precisas de estar no teu melhor para começar.</p>
+            {% if state %}
+                <details class="compact-checkin">
+                    <summary class="compact-checkin-summary">
+                        <span>
+                            <strong>Estado de hoje:</strong>
+                            Energia {{ energy_labels[state.energy.value] }} ·
+                            Humor {{ mood_labels[state.mood.value] }} ·
+                            Foco {{ focus_labels[state.focus.value] }}
+                        </span>
+                        <span class="compact-checkin-action">Alterar</span>
+                    </summary>
+
+                    {% if checkin_from_today and detail_mode == 'full' %}
+                        <p class="gentle-hint">Último check-in de hoje carregado automaticamente.</p>
+                    {% endif %}
+
+                    <form method="post" action="{{ url_for('assessment') }}"
+                          class="task-form assessment-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        {% set energy_value = state.energy.value %}
+                        {% set mood_value = state.mood.value %}
+                        {% set focus_value = state.focus.value %}
+
+                        <div class="form-grid">
+                            <div>
+                                <label for="energy">Energia</label>
+                                <select id="energy" name="energy" required>
+                                    {% for val, label in energy_labels.items() %}
+                                        <option value="{{ val }}" {% if energy_value == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="mood">Humor</label>
+                                <select id="mood" name="mood" required>
+                                    {% for val, label in mood_labels.items() %}
+                                        <option value="{{ val }}" {% if mood_value == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="focus">Foco</label>
+                                <select id="focus" name="focus" required>
+                                    {% for val, label in focus_labels.items() %}
+                                        <option value="{{ val }}" {% if focus_value == val %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="complete-button">Atualizar avaliação</button>
+                    </form>
+                </details>
+            {% else %}
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">CHECK-IN DIÁRIO</p>
+                        <h2>Como estás neste momento?</h2>
+                        <p>Não precisas de estar no teu melhor para começar.</p>
+                    </div>
                 </div>
-            </div>
 
-            <form method="post" action="{{ url_for('assessment') }}"
-                  class="task-form assessment-form">
-                {% set energy_value = state.energy.value if state else 3 %}
-                {% set mood_value = state.mood.value if state else 3 %}
-                {% set focus_value = state.focus.value if state else 3 %}
+                <form method="post" action="{{ url_for('assessment') }}"
+                      class="task-form assessment-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-                <label for="energy">Energia</label>
-                <select id="energy" name="energy" required>
-                    <option value="1" {% if energy_value == 1 %}selected{% endif %}>Muito baixa</option>
-                    <option value="2" {% if energy_value == 2 %}selected{% endif %}>Baixa</option>
-                    <option value="3" {% if energy_value == 3 %}selected{% endif %}>Normal</option>
-                    <option value="4" {% if energy_value == 4 %}selected{% endif %}>Alta</option>
-                    <option value="5" {% if energy_value == 5 %}selected{% endif %}>Muito alta</option>
-                </select>
+                    <div class="form-grid">
+                        <div>
+                            <label for="energy">Energia</label>
+                            <select id="energy" name="energy" required>
+                                {% for val, label in energy_labels.items() %}
+                                    <option value="{{ val }}" {% if val == 3 %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="mood">Humor</label>
+                            <select id="mood" name="mood" required>
+                                {% for val, label in mood_labels.items() %}
+                                    <option value="{{ val }}" {% if val == 3 %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="focus">Foco</label>
+                            <select id="focus" name="focus" required>
+                                {% for val, label in focus_labels.items() %}
+                                    <option value="{{ val }}" {% if val == 3 %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
 
-                <label for="mood">Humor</label>
-                <select id="mood" name="mood" required>
-                    <option value="1" {% if mood_value == 1 %}selected{% endif %}>Muito mau</option>
-                    <option value="2" {% if mood_value == 2 %}selected{% endif %}>Mau</option>
-                    <option value="3" {% if mood_value == 3 %}selected{% endif %}>Normal</option>
-                    <option value="4" {% if mood_value == 4 %}selected{% endif %}>Bom</option>
-                    <option value="5" {% if mood_value == 5 %}selected{% endif %}>Muito bom</option>
-                </select>
-
-                <label for="focus">Foco</label>
-                <select id="focus" name="focus" required>
-                    <option value="1" {% if focus_value == 1 %}selected{% endif %}>Muito baixo</option>
-                    <option value="2" {% if focus_value == 2 %}selected{% endif %}>Baixo</option>
-                    <option value="3" {% if focus_value == 3 %}selected{% endif %}>Normal</option>
-                    <option value="4" {% if focus_value == 4 %}selected{% endif %}>Alto</option>
-                    <option value="5" {% if focus_value == 5 %}selected{% endif %}>Muito alto</option>
-                </select>
-
-                <button type="submit" class="complete-button">
-                    {% if state %}Atualizar avaliação{% else %}Encontrar a próxima ação{% endif %}
-                </button>
-            </form>
+                    <button type="submit" class="complete-button">Encontrar a próxima ação</button>
+                </form>
+            {% endif %}
         </section>
 
         <section class="section next-action-section">
@@ -96,7 +166,54 @@
                 </div>
             </div>
 
-            {% if not state %}
+            {% if transition %}
+                <article class="next-action-card transition-card">
+                    <p class="eyebrow">TRANSIÇÃO SUAVE</p>
+                    <h3>Concluíste: {{ transition.task_title }}</h3>
+                    <p>
+                        Bom trabalho{% if transition.completed_steps %} ({{ transition.completed_steps }} passos){% endif %}.
+                        Antes de passar ao próximo passo, respira fundo ou bebe um pouco de água.
+                    </p>
+
+                    <div class="calm-timer-box"
+                         data-calm-timer
+                         data-duration="180"
+                         data-start-label="Descansar 3 min"
+                         data-running-text="Pausa silenciosa de 3 minutos em curso..."
+                         data-done-text="Pausa de 3 minutos concluída. Podes avançar ou continuar a descansar.">
+                        <div class="action-row">
+                            <button type="button" class="secondary-button" data-timer-start>
+                                Descansar 3 min
+                            </button>
+                            <form method="post" action="{{ url_for('transition_next') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="complete-button">Passar à próxima tarefa</button>
+                            </form>
+                            <form method="post" action="{{ url_for('transition_stop') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="secondary-button">Parar por agora</button>
+                            </form>
+                        </div>
+
+                        <div class="calm-timer-panel" data-timer-panel hidden>
+                            <p class="gentle-hint" data-timer-status></p>
+                            <div class="progress-track" aria-hidden="true">
+                                <div class="progress-fill calm-timer-fill" data-timer-fill style="width: 0%"></div>
+                            </div>
+                            <button type="button" class="secondary-button" data-timer-reset>Fechar pausa</button>
+                        </div>
+                    </div>
+                </article>
+            {% elif resting_mode %}
+                <div class="empty-state">
+                    <h3>Estás em pausa.</h3>
+                    <p>Descansa o tempo que precisares. Quando quiseres retomar, estou aqui.</p>
+                    <form method="post" action="{{ url_for('transition_resume') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="complete-button">Estou pronta para voltar</button>
+                    </form>
+                </div>
+            {% elif not state %}
                 <div class="empty-state">
                     <h3>Começamos pelo teu estado atual.</h3>
                     <p>Preenche a avaliação acima para receberes uma sugestão ajustada ao teu nível de energia.</p>
@@ -113,17 +230,27 @@
 
                     <h3>{{ recommendation.title }}</h3>
 
-                    {% if recommendation.description %}
-                        <p>{{ recommendation.description }}</p>
-                    {% endif %}
-
-                    <div class="task-meta">
-                        <span>{{ recommendation.estimated_minutes }} min estimados</span>
-                        <span>Energia: {{ recommendation.energy_level.value }}</span>
-                        {% if recommendation.project %}
-                            <span>{{ recommendation.project.name }}</span>
+                    {% if detail_mode == 'full' %}
+                        {% if recommendation.description %}
+                            <p>{{ recommendation.description }}</p>
                         {% endif %}
-                    </div>
+
+                        {% if recommendation_reason %}
+                            <p class="recommendation-reason">{{ recommendation_reason }}</p>
+                        {% endif %}
+
+                        {% if recommendation_soft_note %}
+                            <p class="soft-break-note">{{ recommendation_soft_note }}</p>
+                        {% endif %}
+
+                        <div class="task-meta">
+                            <span>{{ recommendation.estimated_minutes }} min estimados</span>
+                            <span>Energia: {{ recommendation.energy_level.value }}</span>
+                            {% if recommendation.project %}
+                                <span>{{ recommendation.project.name }}</span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
 
                     {% if recommendation.steps %}
                         {% set step_index = recommendation.current_step %}
@@ -144,23 +271,68 @@
                                          style="width: {{ ((step_index + 1) / recommendation.steps|length * 100)|round }}%">
                                     </div>
                                 </div>
-                                <form method="post"
-                                      action="{{ url_for('continue_task', task_id=recommendation.id) }}">
-                                    <button type="submit" class="complete-button">
-                                        Continuar
-                                    </button>
-                                </form>
+
+                                <div class="calm-timer-box"
+                                     data-calm-timer
+                                     data-duration="120"
+                                     data-start-label="Só 2 minutos para começar"
+                                     data-running-text="A acompanhar 2 minutos silenciosos — sem pressa."
+                                     data-done-text="2 minutos feitos! Podes parar por aqui ou continuar no botão acima.">
+                                    <div class="action-row">
+                                        <form method="post"
+                                              action="{{ url_for('continue_task', task_id=recommendation.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <button type="submit" class="complete-button">
+                                                Continuar
+                                            </button>
+                                        </form>
+                                        <button type="button" class="secondary-button" data-timer-start>
+                                            Só 2 minutos para começar
+                                        </button>
+                                    </div>
+
+                                    <div class="calm-timer-panel" data-timer-panel hidden>
+                                        <p class="gentle-hint" data-timer-status></p>
+                                        <div class="progress-track" aria-hidden="true">
+                                            <div class="progress-fill calm-timer-fill" data-timer-fill style="width: 0%"></div>
+                                        </div>
+                                        <button type="button" class="secondary-button" data-timer-reset>Esconder barra</button>
+                                    </div>
+                                </div>
                             </div>
                         {% endif %}
                     {% else %}
                         <p>Esta tarefa ainda não tem passos definidos.</p>
                         <form method="post"
                               action="{{ url_for('continue_task', task_id=recommendation.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <button type="submit" class="complete-button">
                                 Preparar e continuar
                             </button>
                         </form>
                     {% endif %}
+
+                    <details class="inline-details">
+                        <summary>Hoje não consigo / Trocar de tarefa</summary>
+                        <p class="gentle-hint">Não há problema algum. Se quiseres, escolhe o que ajuda mais agora:</p>
+                        <div class="action-row">
+                            <form method="post" action="{{ url_for('skip_task', task_id=recommendation.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="reason" value="low_energy">
+                                <button type="submit" class="secondary-button">Sem energia</button>
+                            </form>
+                            <form method="post" action="{{ url_for('skip_task', task_id=recommendation.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="reason" value="big_step">
+                                <button type="submit" class="secondary-button">Passo grande</button>
+                            </form>
+                            <form method="post" action="{{ url_for('skip_task', task_id=recommendation.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="reason" value="not_now">
+                                <button type="submit" class="secondary-button">Agora não</button>
+                            </form>
+                        </div>
+                    </details>
                 </article>
             {% else %}
                 <div class="empty-state">
@@ -172,8 +344,9 @@
                 </div>
             {% endif %}
 
-            {% if state %}
+            {% if state and detail_mode == 'full' %}
                 <form method="post" action="{{ url_for('reset_assessment') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="secondary-button">
                         Fazer nova avaliação mais tarde
                     </button>
@@ -181,42 +354,41 @@
             {% endif %}
         </section>
 
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; margin: 24px 0;">
+        <div class="quick-actions quick-actions-three">
+            <a href="{{ url_for('new_task') }}" class="quick-action">
+                <span class="quick-action-icon">＋</span>
+                <span>
+                    <strong>Acrescentar tarefa</strong>
+                    <small>Criar uma nova tarefa</small>
+                </span>
+            </a>
 
-    <a href="{{ url_for('new_task') }}"
-       style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 20px; border: 1px solid #39445f; border-radius: 14px; background: var(--card-background, #20283b); color: inherit; text-decoration: none;">
+            <a href="{{ url_for('tasks_page') }}" class="quick-action">
+                <span class="quick-action-icon">☷</span>
+                <span>
+                    <strong>Ver tarefas</strong>
+                    <small>Consultar tarefas pendentes e concluídas</small>
+                </span>
+            </a>
 
-        <span style="display: flex; align-items: center; justify-content: center; flex: 0 0 44px; height: 44px; border-radius: 12px; background: #343c5a; font-size: 25px;">＋</span>
+            <a href="{{ url_for('reminders_page') }}" class="quick-action">
+                <span class="quick-action-icon">♡</span>
+                <span>
+                    <strong>Autocuidado</strong>
+                    <small>Água, comida, pausas e lembretes</small>
+                </span>
+            </a>
+        </div>
 
-        <span>
-            <strong style="display: block;">Acrescentar tarefa</strong>
-            <small style="display: block; margin-top: 5px; opacity: 0.75;">Criar uma nova tarefa</small>
-        </span>
-    </a>
-
-    <a href="{{ url_for('tasks_page') }}"
-       style="box-sizing: border-box; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 20px; border: 1px solid #39445f; border-radius: 14px; background: var(--card-background, #20283b); color: inherit; text-decoration: none;">
-
-        <span style="display: flex; align-items: center; justify-content: center; flex: 0 0 44px; height: 44px; border-radius: 12px; background: #343c5a; font-size: 25px;">☷</span>
-
-        <span>
-            <strong style="display: block;">Ver tarefas</strong>
-            <small style="display: block; margin-top: 5px; opacity: 0.75;">Consultar tarefas pendentes e concluídas</small>
-        </span>
-    </a>
-
-</div>
-
-        <section class="section">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">ORGANIZAÇÃO</p>
-                    <h2>As tuas tarefas e projetos</h2>
+        {% if detail_mode == 'full' and projects %}
+            <section class="section">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">ORGANIZAÇÃO</p>
+                        <h2>Projetos ativos</h2>
+                    </div>
                 </div>
-            </div>
 
-            {% if projects %}
-                <h3 class="subsection-title">Projetos ativos</h3>
                 <div class="project-grid">
                     {% for project in projects %}
                         <article class="project-card">
@@ -225,8 +397,8 @@
                         </article>
                     {% endfor %}
                 </div>
-            {% endif %}
-        </section>
+            </section>
+        {% endif %}
 
         <footer>
             <p>PetPals · Organizar sem esquecer que também precisas de descansar.</p>
@@ -236,44 +408,9 @@
     <a class="floating-add" href="{{ url_for('new_task') }}"
        aria-label="Criar nova tarefa" title="Criar nova tarefa">+</a>
 
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+    <script src="{{ url_for('static', filename='timer.js') }}"></script>
     <script>
-    (() => {
-        const selector = document.getElementById("theme-select");
-        if (!selector) return;
-
-        const root = document.documentElement;
-        const storageKey = "petpals-theme";
-        const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
-
-        function applyTheme(choice) {
-            root.dataset.theme = choice === "auto"
-                ? (systemPreference.matches ? "dark" : "light")
-                : choice;
-            selector.value = choice;
-        }
-
-        let savedChoice = "auto";
-        try {
-            const saved = localStorage.getItem(storageKey);
-            if (["auto", "light", "dark"].includes(saved)) {
-                savedChoice = saved;
-            }
-        } catch (_) {}
-
-        applyTheme(savedChoice);
-
-        selector.addEventListener("change", () => {
-            applyTheme(selector.value);
-            try {
-                localStorage.setItem(storageKey, selector.value);
-            } catch (_) {}
-        });
-
-        systemPreference.addEventListener("change", () => {
-            if (selector.value === "auto") applyTheme("auto");
-        });
-    })();
-
     if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
             navigator.serviceWorker.register("/service-worker.js")

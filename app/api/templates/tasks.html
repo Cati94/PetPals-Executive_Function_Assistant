@@ -6,23 +6,16 @@
     <title>Tarefas | PetPals</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
 </head>
 <body>
-    <div class="theme-bar">
-        <a href="{{ url_for('dashboard') }}">← Início</a>
-        <label class="theme-label" for="theme-select">Aparência</label>
-        <select id="theme-select" class="theme-select">
-            <option value="auto">Automático</option>
-            <option value="light">Modo claro</option>
-            <option value="dark">Modo escuro</option>
-        </select>
-    </div>
+    {% include "_topbar.html" %}
 
     <main class="container">
         <header class="hero">
             <p class="eyebrow">ORGANIZAÇÃO</p>
             <h1>As tuas tarefas</h1>
-            <p>Consulta o que tens por fazer e o que já concluíste.</p>
+            <p>Consulta o que tens por fazer e ajusta os passos quando precisares.</p>
         </header>
 
         <div class="section-heading">
@@ -36,22 +29,30 @@
                     <article class="task-card">
                         <div class="task-content">
                             <h3>{{ task.title }}</h3>
-                            {% if task.description %}<p>{{ task.description }}</p>{% endif %}
-                            <div class="task-meta">
-                                <span>{{ task.status.value }}</span>
-                                <span>Prioridade: {{ task.priority.value }}</span>
-                                <span>Energia: {{ task.energy_level.value }}</span>
-                                <span>{{ task.estimated_minutes }} min</span>
-                                {% if task.project %}<span>{{ task.project.name }}</span>{% endif %}
-                            </div>
-                            {% if task.steps %}
-                                <p>{{ task.current_step }} de {{ task.steps|length }} passos concluídos ou ultrapassados</p>
+                            {% if detail_mode == 'full' %}
+                                {% if task.description %}<p>{{ task.description }}</p>{% endif %}
+                                <div class="task-meta">
+                                    <span>{{ task.status.value }}</span>
+                                    <span>Prioridade: {{ task.priority.value }}</span>
+                                    <span>Energia: {{ task.energy_level.value }}</span>
+                                    <span>{{ task.estimated_minutes }} min</span>
+                                    {% if task.project %}<span>{{ task.project.name }}</span>{% endif %}
+                                </div>
+                                {% if task.steps %}
+                                    <p>{{ task.current_step }} de {{ task.steps|length }} passos concluídos</p>
+                                {% endif %}
                             {% endif %}
                         </div>
-                        <form method="post"
-                              action="{{ url_for('complete_task', task_id=task.id) }}">
-                            <button type="submit" class="secondary-button">Concluir tarefa</button>
-                        </form>
+                        <div class="action-row">
+                            <a href="{{ url_for('task_steps_page', task_id=task.id) }}"
+                               class="secondary-button button-link">Ajustar passos</a>
+                            <form method="post"
+                                  action="{{ url_for('complete_task', task_id=task.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="from_tasks" value="1">
+                                <button type="submit" class="secondary-button">Concluir tarefa</button>
+                            </form>
+                        </div>
                     </article>
                 {% endfor %}
             </div>
@@ -62,56 +63,45 @@
             </div>
         {% endif %}
 
-        <section class="section">
-            <h2>Concluídas</h2>
-            {% if completed_tasks %}
-                <div class="task-list">
-                    {% for task in completed_tasks %}
-                        <article class="task-card completed-task">
-                            <div class="task-content">
-                                <h3>{{ task.title }}</h3>
-                                <span class="status-label">Concluída</span>
-                            </div>
-                        </article>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <p>Ainda não há tarefas concluídas para apresentar.</p>
-            {% endif %}
-        </section>
+        {% if detail_mode == 'full' %}
+            <section class="section">
+                <h2>Concluídas</h2>
+                {% if completed_tasks %}
+                    <div class="task-list">
+                        {% for task in completed_tasks %}
+                            <article class="task-card completed-task">
+                                <div class="task-content">
+                                    <h3>{{ task.title }}</h3>
+                                    <span class="status-label">Concluída</span>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p>Ainda não há tarefas concluídas para apresentar.</p>
+                {% endif %}
+            </section>
+        {% elif completed_tasks %}
+            <section class="section">
+                <details class="inline-details">
+                    <summary>Ver tarefas concluídas ({{ completed_tasks|length }})</summary>
+                    <div class="task-list">
+                        {% for task in completed_tasks %}
+                            <article class="task-card completed-task">
+                                <div class="task-content">
+                                    <h3>{{ task.title }}</h3>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </details>
+            </section>
+        {% endif %}
     </main>
 
     <a class="floating-add" href="{{ url_for('new_task') }}"
        aria-label="Criar nova tarefa">+</a>
 
-    <script>
-    (() => {
-        const selector = document.getElementById("theme-select");
-        const root = document.documentElement;
-        const key = "petpals-theme";
-        const system = window.matchMedia("(prefers-color-scheme: dark)");
-
-        function apply(choice) {
-            root.dataset.theme = choice === "auto"
-                ? (system.matches ? "dark" : "light") : choice;
-            selector.value = choice;
-        }
-
-        let choice = "auto";
-        try {
-            const saved = localStorage.getItem(key);
-            if (["auto", "light", "dark"].includes(saved)) choice = saved;
-        } catch (_) {}
-        apply(choice);
-
-        selector.addEventListener("change", () => {
-            apply(selector.value);
-            try { localStorage.setItem(key, selector.value); } catch (_) {}
-        });
-        system.addEventListener("change", () => {
-            if (selector.value === "auto") apply("auto");
-        });
-    })();
-    </script>
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
 </body>
 </html>

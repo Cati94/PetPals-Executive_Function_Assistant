@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajustar passos | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    {% include "_topbar.html" %}
+
+    <main class="container">
+        <header class="hero">
+            <p class="eyebrow">PASSOS PEQUENOS</p>
+            <h1>{{ task.title }}</h1>
+            <p>Edita um passo por linha. Quanto mais pequeno e concreto for o passo, mais fácil será começar.</p>
+        </header>
+
+        {% if notice %}
+            <div class="recommendation-reason" role="status">{{ notice }}</div>
+        {% endif %}
+
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="section">
+            <form method="post" action="{{ url_for('task_steps_page', task_id=task.id) }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="steps_text">Passos (1 por linha)</label>
+                <textarea id="steps_text" name="steps_text" rows="7" required>{{ steps_text }}</textarea>
+
+                <div class="action-row">
+                    <button type="submit" class="complete-button">Guardar passos</button>
+                    <a href="{{ url_for('tasks_page') }}" class="secondary-button button-link">Cancelar</a>
+                </div>
+            </form>
+
+            <hr class="soft-divider">
+
+            <div class="action-row">
+                <form method="post" action="{{ url_for('regenerate_task_steps', task_id=task.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="mode" value="local">
+                    <button type="submit" class="secondary-button">Sugerir passos com templates</button>
+                </form>
+
+                <form method="post" action="{{ url_for('regenerate_task_steps', task_id=task.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="mode" value="ollama">
+                    <button type="submit" class="secondary-button">Sugerir passos com Ollama local</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

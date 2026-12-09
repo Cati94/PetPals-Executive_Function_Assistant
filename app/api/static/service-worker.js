@@ -1,7 +1,9 @@
-const CACHE_NAME = "petpals-static-v1";
+const CACHE_NAME = "petpals-static-v2";
 
 const STATIC_FILES = [
     "/static/style.css",
+    "/static/theme.js",
+    "/static/timer.js",
     "/static/manifest.json",
     "/static/icons/petpals-192.png",
     "/static/icons/petpals-512.png"

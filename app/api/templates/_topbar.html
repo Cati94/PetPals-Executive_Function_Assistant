@@ -1,0 +1,38 @@
+<header class="top-nav" aria-label="Navegação e preferências">
+    <nav class="nav-links" aria-label="Secções">
+        <a href="{{ url_for('dashboard') }}"
+           class="nav-link {% if request.endpoint == 'dashboard' %}is-active{% endif %}">Hoje</a>
+        <a href="{{ url_for('tasks_page') }}"
+           class="nav-link {% if request.endpoint in ('tasks_page', 'new_task', 'task_steps_page') %}is-active{% endif %}">Tarefas</a>
+        <a href="{{ url_for('reminders_page') }}"
+           class="nav-link {% if request.endpoint == 'reminders_page' %}is-active{% endif %}">Autocuidado</a>
+        <a href="{{ url_for('account_page') }}"
+           class="nav-link {% if request.endpoint == 'account_page' %}is-active{% endif %}">Conta</a>
+    </nav>
+
+    <div class="nav-controls">
+        {% if current_user %}
+            <form method="post" action="{{ url_for('update_detail_mode') }}" class="inline-pref-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <label class="theme-label" for="detail-mode-select">Detalhe</label>
+                <select id="detail-mode-select"
+                        name="detail_mode"
+                        class="theme-select"
+                        onchange="this.form.submit()">
+                    <option value="calm" {% if detail_mode == 'calm' %}selected{% endif %}>Calmo / Mínimo</option>
+                    <option value="full" {% if detail_mode == 'full' %}selected{% endif %}>Completo</option>
+                </select>
+            </form>
+        {% endif %}
+
+        <div class="inline-pref-form">
+            <label class="theme-label" for="theme-select">Aparência</label>
+            <select id="theme-select" class="theme-select">
+                <option value="auto">Automático</option>
+                <option value="light">Modo claro</option>
+                <option value="dark">Modo escuro</option>
+            </select>
+        </div>
+    </div>
+</header>

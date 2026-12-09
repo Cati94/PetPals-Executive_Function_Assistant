@@ -1,0 +1,4 @@
+{$PETPALS_DOMAIN:localhost} {
+    encode gzip
+    reverse_proxy petpals:5000
+}

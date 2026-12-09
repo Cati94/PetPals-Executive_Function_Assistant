@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurar autocuidado | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    <div class="theme-bar" aria-label="Preferências de aparência">
+        <label class="theme-label" for="theme-select">Aparência</label>
+        <select id="theme-select" class="theme-select">
+            <option value="auto">Automático</option>
+            <option value="light">Modo claro</option>
+            <option value="dark">Modo escuro</option>
+        </select>
+    </div>
+
+    <main class="container">
+        <header class="hero">
+            <p class="eyebrow">PRIMEIROS PASSOS</p>
+            <h1>Queres lembretes gentis de autocuidado?</h1>
+            <p>
+                Escolhe os intervalos que fazem sentido para ti. Os tempos contam
+                a partir da última vez que registares cada cuidado — sem alarmes nem culpa.
+            </p>
+        </header>
+
+        <section class="section">
+            <form method="post" action="{{ url_for('reminders_setup') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="reminder-setup-list">
+                    {% for item in defaults %}
+                        <div class="reminder-setup-card">
+                            <label class="checkbox-row">
+                                <input type="checkbox" name="enabled_{{ item.key }}" value="1" checked>
+                                <span>
+                                    <strong>{{ item.title }}</strong>
+                                    <small class="gentle-hint">{{ item.gentle_message }}</small>
+                                </span>
+                            </label>
+                            <div class="interval-field">
+                                <label for="interval_{{ item.key }}">Lembrar a cada (minutos)</label>
+                                <input id="interval_{{ item.key }}"
+                                       name="interval_{{ item.key }}"
+                                       type="number"
+                                       min="15"
+                                       max="1440"
+                                       value="{{ item.interval_minutes }}"
+                                       required>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="action-row">
+                    <button type="submit" class="complete-button">
+                        Guardar e ir para o início
+                    </button>
+                    <button type="submit" name="skip" value="1" class="secondary-button">
+                        Configurar mais tarde
+                    </button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

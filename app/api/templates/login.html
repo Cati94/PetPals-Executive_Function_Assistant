@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrar | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    <div class="theme-bar" aria-label="Preferências de aparência">
+        <label class="theme-label" for="theme-select">Aparência</label>
+        <select id="theme-select" class="theme-select">
+            <option value="auto">Automático</option>
+            <option value="light">Modo claro</option>
+            <option value="dark">Modo escuro</option>
+        </select>
+    </div>
+
+    <main class="container auth-container">
+        <header class="hero">
+            <p class="eyebrow">ACESSO PRIVADO</p>
+            <h1>Olá de novo!</h1>
+            <p>Entra com a tua conta para acederes às tuas tarefas e lembretes sincronizados.</p>
+        </header>
+
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="section">
+            <form method="post" action="{{ url_for('login') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <label for="username">Nome de utilizador</label>
+                <input id="username" name="username" type="text"
+                       value="{{ username or '' }}" required autofocus autocomplete="username">
+
+                <label for="password">Palavra-passe</label>
+                <input id="password" name="password" type="password"
+                       required autocomplete="current-password">
+
+                <label class="checkbox-row">
+                    <input type="checkbox" name="remember" value="1" checked>
+                    <span>Manter sessão iniciada neste dispositivo (30 dias)</span>
+                </label>
+
+                <button type="submit" class="complete-button">Entrar no PetPals</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

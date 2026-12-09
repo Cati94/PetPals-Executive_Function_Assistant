@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conta e preferências | PetPals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#7775b8">
+</head>
+<body>
+    {% include "_topbar.html" %}
+
+    <main class="container">
+        <header class="hero">
+            <p class="eyebrow">CONTA PRIVADA</p>
+            <h1>{{ current_user.username }}</h1>
+            <p>Ajusta o nível de detalhe da interface ou gere a tua sessão com tranquilidade.</p>
+        </header>
+
+        {% if notice %}
+            <div class="recommendation-reason" role="status">{{ notice }}</div>
+        {% endif %}
+
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <section class="section">
+            <div class="section-heading">
+                <h2>Nível de detalhe</h2>
+            </div>
+
+            <form method="post" action="{{ url_for('account_page') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="preferences">
+
+                <label for="account_detail_mode">Modo de visualização</label>
+                <select id="account_detail_mode" name="detail_mode">
+                    <option value="calm" {% if detail_mode == 'calm' %}selected{% endif %}>
+                        Calmo / Mínimo — esconde contadores, descrições longas e projetos
+                    </option>
+                    <option value="full" {% if detail_mode == 'full' %}selected{% endif %}>
+                        Completo — mostra contadores, motivos da escolha, duração e projetos
+                    </option>
+                </select>
+
+                <button type="submit" class="complete-button">Guardar preferência</button>
+            </form>
+        </section>
+
+        <section class="section">
+            <div class="section-heading">
+                <h2>Alterar palavra-passe</h2>
+            </div>
+
+            <form method="post" action="{{ url_for('account_page') }}" class="task-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="password">
+
+                <label for="current_password">Palavra-passe atual</label>
+                <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
+
+                <label for="new_password">Nova palavra-passe (mín. 8 caracteres)</label>
+                <input id="new_password" name="new_password" type="password" minlength="8" required autocomplete="new-password">
+
+                <label for="confirm_password">Confirmar nova palavra-passe</label>
+                <input id="confirm_password" name="confirm_password" type="password" minlength="8" required autocomplete="new-password">
+
+                <button type="submit" class="secondary-button">Atualizar palavra-passe</button>
+            </form>
+        </section>
+
+        <section class="section">
+            <div class="section-heading">
+                <h2>Sessão</h2>
+            </div>
+            <form method="post" action="{{ url_for('logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="secondary-button">Terminar sessão neste dispositivo</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
